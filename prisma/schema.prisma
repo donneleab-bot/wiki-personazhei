@@ -1,0 +1,149 @@
+// Wiki-platform: персонажи разных авторов.
+// Этап 1 — имитация на кодах. Архитектура готова к миграции в Supabase.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Application {
+  id        String   @id @default(cuid())
+  nickname  String
+  avatar    String?
+  contact   String?
+  comment   String?
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  authorCode String?
+  @@index([status])
+}
+
+model Author {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nickname  String
+  avatar    String?
+  bio       String?
+  code      String   @unique
+  coauthorCode String?
+  blocked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  characters Character[]
+  theme      SectionTheme?
+  header     SectionHeader?
+  tags       Tag[]
+}
+
+model SectionTheme {
+  id           String  @id @default(cuid())
+  authorId     String  @unique
+  accent       String  @default("#2d2d2d")
+  bgMode       String  @default("light")
+  bgColor      String?
+  headingFont  String  @default("Inter")
+  bodyFont     String  @default("Inter")
+  cardLayout   String  @default("grid")
+  cardSize     String  @default("md")
+  cardRadius   Int     @default(12)
+  author       Author  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model SectionHeader {
+  id           String  @id @default(cuid())
+  authorId     String  @unique
+  bannerType   String  @default("color")
+  bannerValue  String  @default("#fafafa")
+  logo         String?
+  title        String  @default("")
+  titleFont    String  @default("Inter")
+  titleSize    Int     @default(36)
+  titleColor   String  @default("#111111")
+  titleShadow  Boolean @default(false)
+  subtitle     String?
+  navItemsJson String  @default("[]")
+  socialsJson  String  @default("[]")
+  author       Author  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Character {
+  id           String   @id @default(cuid())
+  authorId     String
+  slug         String
+  name         String
+  type         String   @default("character")
+  status       String   @default("draft")
+  hidden       Boolean  @default(false)
+  excerpt      String?
+  pageBg       String?
+  pageAccent   String?
+  pageWidth    String   @default("standard")
+  sortIndex    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+  author       Author         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  blocks       CharacterBlock[]
+  infoboxFields InfoboxField[]
+  tags         Tag[]          @relation("CharacterTags")
+  versions     VersionHistory[]
+  @@unique([authorId, slug])
+  @@index([authorId, status])
+  @@index([authorId, deletedAt])
+}
+
+model CharacterBlock {
+  id           String  @id @default(cuid())
+  characterId  String
+  type         String
+  dataJson     String  @default("{}")
+  sortIndex    Int     @default(0)
+  character    Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+}
+
+model InfoboxField {
+  id           String  @id @default(cuid())
+  characterId  String
+  label        String
+  fieldType    String  @default("text")
+  value        String?
+  numValue     Int?
+  isSpoiler    Boolean @default(false)
+  sortIndex    Int     @default(0)
+  group        String?
+  character    Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+}
+
+model Tag {
+  id        String @id @default(cuid())
+  authorId  String
+  name      String
+  color     String @default("#888888")
+  author    Author       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  characters Character[] @relation("CharacterTags")
+  @@unique([authorId, name])
+}
+
+model VersionHistory {
+  id           String   @id @default(cuid())
+  characterId  String
+  blocksJson   String
+  infoboxJson  String
+  createdAt    DateTime @default(now())
+  note         String?
+  character    Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actor     String
+  action    String
+  target    String?
+  detail    String?
+  createdAt DateTime @default(now())
+}
